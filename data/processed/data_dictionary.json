@@ -529,7 +529,7 @@
     "raw_name": "Derived",
     "dtype": "float",
     "category": "Metabolomics",
-    "description": "Run-order detrended peak area for Thio-Urea to correct instrument drift."
+    "description": "Exploratory quadratic (deg=2) residual vs. sample_id for Thio-Urea; excluded from leakage-free modeling."
   },
   {
     "clean_name": "metab_gentisic_acid_raw",
@@ -550,7 +550,7 @@
     "raw_name": "Derived",
     "dtype": "float",
     "category": "Metabolomics",
-    "description": "Run-order detrended peak area for Gentisic acid to correct instrument drift."
+    "description": "Exploratory quadratic (deg=2) residual vs. sample_id for Gentisic acid; excluded from leakage-free modeling."
   },
   {
     "clean_name": "metab_sphingosine_1_phosphate_raw",
@@ -571,7 +571,7 @@
     "raw_name": "Derived",
     "dtype": "float",
     "category": "Metabolomics",
-    "description": "Run-order detrended peak area for Sphingosine 1-phosphate to correct instrument drift."
+    "description": "Exploratory quadratic (deg=2) residual vs. sample_id for Sphingosine 1-phosphate; excluded from leakage-free modeling."
   },
   {
     "clean_name": "metab_glutathione_raw",
@@ -592,7 +592,7 @@
     "raw_name": "Derived",
     "dtype": "float",
     "category": "Metabolomics",
-    "description": "Run-order detrended peak area for glutathione to correct instrument drift."
+    "description": "Exploratory quadratic (deg=2) residual vs. sample_id for glutathione; excluded from leakage-free modeling."
   },
   {
     "clean_name": "metab_4_hydroxy_butanone_raw",
@@ -613,7 +613,7 @@
     "raw_name": "Derived",
     "dtype": "float",
     "category": "Metabolomics",
-    "description": "Run-order detrended peak area for 4-Hydroxy-butanone to correct instrument drift."
+    "description": "Exploratory quadratic (deg=2) residual vs. sample_id for 4-Hydroxy-butanone; excluded from leakage-free modeling."
   },
   {
     "clean_name": "prot_il8",

@@ -25,6 +25,10 @@ ENV/
 Thumbs.db
 desktop.ini
 
-# Logs and scratch
+# Logs, scratch, tests, and local docs
 *.log
 scratch/
+tests/
+.pytest_cache/
+~$*
+SGRH_NSCLC_Interview_Revision_Guide*.docx

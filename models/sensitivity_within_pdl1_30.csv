@@ -1,0 +1,4 @@
+model,n_patients,n_r_vs_nr,loocv_roc_auc,loocv_acc,loocv_mcc,loocv_brier
+Within_PDL1_30_TMB_Only,19,15 R / 4 NR,0.5667,0.7895,0.0,0.1675
+Within_PDL1_30_4HB_Only,19,15 R / 4 NR,0.9333,0.9474,0.8385,0.0643
+Within_PDL1_30_NonPDL1_5Core_EN,19,15 R / 4 NR,0.9833,0.9474,0.8385,0.0438

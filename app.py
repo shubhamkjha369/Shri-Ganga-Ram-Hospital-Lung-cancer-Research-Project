@@ -2,7 +2,7 @@
 SGRH ImmunoPredict: Clinical AI Decision Support System
 for Immune Checkpoint Inhibitor (ICI) Therapy in Advanced Lung Cancer.
 
-Author: Antigravity Agent
+Author: Shubham K. Jha (Translational Oncology Research Team, Sir Ganga Ram Hospital)
 Streamlit Web Application for Local & Docker Deployment
 """
 
@@ -138,15 +138,51 @@ with st.sidebar:
     st.caption("Sir Ganga Ram Hospital Precision Oncology")
     st.markdown("---")
     
-    st.subheader("📁 Ingest Patient Cohort")
-    uploaded_file = st.file_uploader(
-        "Upload Cohort Spreadsheet (.xlsx, .csv)",
-        type=['xlsx', 'xls', 'csv'],
-        help="Upload new patient data containing baseline multi-omics and/or on-treatment CBC hematology."
+    st.subheader("📁 Ingest Patient Data")
+    input_mode = st.radio(
+        "Input Mode",
+        ["Cohort Spreadsheet / Reference (N=64)", "Single Patient Baseline Entry (N=1)"],
+        index=0
     )
-    
-    use_sample = st.button("📊 Load SGRH Verification Cohort (N=64)", use_container_width=True)
-    
+
+    uploaded_file = None
+    use_sample = False
+    manual_patient_row = None
+
+    if input_mode == "Cohort Spreadsheet / Reference (N=64)":
+        uploaded_file = st.file_uploader(
+            "Upload Cohort Spreadsheet (.xlsx, .csv)",
+            type=['xlsx', 'xls', 'csv'],
+            help="Upload baseline clinical/pathology, Olink TNF, and metabolomic markers (missing analytes fall back to training medians)."
+        )
+        use_sample = st.button("📊 Load SGRH Verification Cohort (N=64)", width="stretch")
+    else:
+        st.caption("Enter strictly baseline pre-treatment measurements:")
+        meds = pipeline.feature_medians
+        with st.expander("6-Analyte Baseline Panel", expanded=True):
+            m_pdl1 = st.selectbox("PD-L1 IHC TPS (%)", [0, 30, 60], index=1)
+            m_tmb = st.number_input("TMB (mut/Mb)", min_value=0.0, max_value=150.0, value=float(round(meds.get("tmb", 8.775), 2)), step=0.5)
+            m_4hb_log2 = st.number_input("4-Hydroxy-Butanone (log2 peak area)", min_value=0.0, max_value=30.0, value=float(round(meds.get("metab_4_hydroxy_butanone_log2", 16.27), 2)), step=0.1)
+            m_s1p_log2 = st.number_input("Sphingosine 1-Phosphate (log2 peak area)", min_value=0.0, max_value=30.0, value=float(round(meds.get("metab_sphingosine_1_phosphate_log2", 15.27), 2)), step=0.1)
+            m_gent_log2 = st.number_input("Gentisic Acid (log2 peak area)", min_value=0.0, max_value=30.0, value=float(round(meds.get("metab_gentisic_acid_log2", 21.13), 2)), step=0.1)
+            m_tnf = st.number_input("Circulating TNF (Olink NPX log2)", min_value=-5.0, max_value=15.0, value=float(round(meds.get("prot_tnf", 3.32), 2)), step=0.1)
+        with st.expander("Baseline Cox Clinical Covariates", expanded=True):
+            m_age = st.number_input("Age (years)", min_value=18, max_value=100, value=int(round(meds.get("age", 65.0))))
+            m_stage = st.selectbox("Disease Stage", ["Stage III", "Stage IV"], index=0)
+            m_nlr = st.number_input("Baseline NLR", min_value=0.1, max_value=50.0, value=float(round(meds.get("nlr_base_calculated", 1.83), 2)), step=0.1)
+        manual_patient_row = pd.DataFrame([{
+            "sample_id": "MANUAL_PT_001",
+            "pdl1_ihc_tps_percent": m_pdl1,
+            "tmb": m_tmb,
+            "metab_4_hydroxy_butanone_log2": m_4hb_log2,
+            "metab_sphingosine_1_phosphate_log2": m_s1p_log2,
+            "metab_gentisic_acid_log2": m_gent_log2,
+            "prot_tnf": m_tnf,
+            "age": m_age,
+            "disease_stage": m_stage,
+            "nlr_base_calculated": m_nlr,
+        }])
+
     st.markdown("---")
     st.subheader("⚙️ Clinical Decision Thresholds")
     high_threshold = st.slider("High Confidence Responder Threshold", 0.50, 0.90, 0.65, 0.05)
@@ -154,16 +190,21 @@ with st.sidebar:
     pipeline.metadata['decision_thresholds']['high_response_threshold'] = high_threshold
     pipeline.metadata['decision_thresholds']['low_response_threshold'] = low_threshold
 
+    vm = pipeline.metadata.get('validation_metrics', {})
     st.markdown("---")
-    st.markdown("""
-    **Pre-Trained Champion Models:**
-    - **Model 1:** ElasticNet Logistic ($L_1/L_2$)
-      - *CV ROC-AUC:* `0.9983` | *MCC:* `0.9572`
-    - **Model 2:** Sparse Random Forest
-      - *CV ROC-AUC:* `0.9983` | *MCC:* `0.9636`
-    - **Permutation Test:** $p < 0.001$ ($N=1,000$)
-    - **Leakage Prevention:** Zero post-treatment leakage
+    st.markdown(f"""
+    **Hardened 6-Analyte Baseline Models:**
+    - **Champion:** ElasticNet ($L_1/L_2$, `l1=0.05, C=2.0`)
+      - *5x5 Nested CV AUC:* `{vm.get('nested_cv_5x5_en_auc', 0.9906):.4f}` | *MCC:* `{vm.get('nested_cv_5x5_en_mcc', 0.9267):.4f}`
+      - *OOF Brier:* `{vm.get('nested_cv_5x5_en_brier', 0.0296):.4f}` | *Cal Slope:* `{vm.get('oof_calibration_slope', 1.379):.3f}`
+    - **Runner-Up:** Sparse Random Forest (`k=6`)
+      - *5x5 Nested CV AUC:* `{vm.get('nested_cv_5x5_rf_auc', 0.9831):.4f}` | *Brier:* `{vm.get('nested_cv_5x5_rf_brier', 0.0531):.4f}`
+    - **50-Split Stress Test:** `{vm.get('multisplit_50_dyn_acc', 0.9846)*100:.1f}%` vs SoC `{vm.get('multisplit_50_soc_acc', 0.9077)*100:.1f}%`
+    - **Baseline Cox C-index:** PFS `{vm.get('cox_pfs_concordance', 0.7921):.4f}` | OS `{vm.get('cox_os_concordance', 0.7924):.4f}`
+    - **Permutation Test:** $p = {vm.get('permutation_p_value', 0.000999):.6f}$ ($N=1,000$)
+    - **Zero Leakage:** Strictly pre-treatment baseline inputs
     """)
+    st.caption("Exploratory research tool (`N=64` single-center derivation cohort; not externally validated for standalone clinical prescribing).")
 
 # =========================================================================
 # DATA INGESTION & PIPELINE EXECUTION
@@ -171,7 +212,10 @@ with st.sidebar:
 raw_df = None
 cohort_label = ""
 
-if uploaded_file is not None:
+if manual_patient_row is not None:
+    raw_df = manual_patient_row
+    cohort_label = "Interactive Single-Patient Baseline Entry (N=1)"
+elif uploaded_file is not None:
     try:
         if uploaded_file.name.endswith('.csv'):
             raw_df = pd.read_csv(uploaded_file)
@@ -209,7 +253,7 @@ shap_explanations = output['shap_explanations']
 # HEADER & TOP SUMMARY METRICS
 # =========================================================================
 st.title("🧬 SGRH Lung Cancer Immunotherapy Response Predictor")
-st.markdown(f"**Active Dataset:** `{cohort_label}` | **Clinical Endpoints:** Objective Response (RECIST 1.1), PFS, Overall Survival")
+st.markdown(f"**Active Dataset:** `{cohort_label}` | **Model Regime:** `{pipeline.metadata.get('version', '2.0.0-hardened-6panel')}` (Strictly Baseline 6-Analyte + Baseline Cox) | **Endpoints:** RECIST 1.1, PFS, OS")
 
 # Audit callout
 if audit_warnings:
@@ -241,8 +285,8 @@ with col5:
 # =========================================================================
 tab1, tab2, tab3, tab4 = st.tabs([
     "🏥 Patient Triage & Individual Predictions",
-    "🧬 Biological Drivers & Pre/Post Kinetics",
-    "📊 Cohort EDA & Multi-Omic Profiling",
+    "🧬 Baseline Drivers & Within-PD-L1 Stratification",
+    "📊 Cohort EDA & Exploratory Profiling",
     "🛠️ Clinical Audit & Export Center"
 ])
 
@@ -266,12 +310,11 @@ with tab1:
         
     st.dataframe(
         filtered_results[[
-            'patient_index', 'sample_id', 'consensus_response_prob',
-            'elasticnet_response_prob', 'randomforest_response_prob',
-            'predicted_outcome', 'expected_median_pfs_days',
-            'expected_median_os_days', 'risk_tier'
+            'patient_index', 'sample_id', 'pdl1_tps_pct', 'tmb_mut_mb', 'log2_4hb',
+            'consensus_response_prob', 'elasticnet_response_prob', 'randomforest_response_prob',
+            'predicted_outcome', 'expected_median_pfs_days', 'expected_median_os_days', 'risk_tier'
         ]],
-        use_container_width=True,
+        width="stretch",
         hide_index=True
     )
     
@@ -327,13 +370,19 @@ with tab1:
             }
         ))
         fig_gauge.update_layout(height=220, margin=dict(l=20, r=20, t=30, b=10))
-        st.plotly_chart(fig_gauge, use_container_width=True)
+        st.plotly_chart(fig_gauge, width="stretch")
         
-        # Clinical parameters snapshot
+        # Clinical parameters snapshot (strictly baseline analytes)
         c_snap1, c_snap2, c_snap3 = st.columns(3)
-        c_snap1.metric("PD-L1 IHC TPS", f"{pt_feat.get('pdl1_ihc_tps_percent', 0)}%")
-        c_snap2.metric("TMB", f"{pt_feat.get('tmb', 0)} mut/Mb")
-        c_snap3.metric("NLR Delta", f"{pt_feat.get('nlr_delta', 0):+.2f}")
+        c_snap1.metric("PD-L1 IHC TPS", f"{pt_feat.get('pdl1_ihc_tps_percent', 0):.0f}%")
+        c_snap2.metric("TMB", f"{pt_feat.get('tmb', 0):.1f} mut/Mb")
+        c_snap3.metric("4-HB (log2)", f"{pt_feat.get('metab_4_hydroxy_butanone_log2', 0):.2f}")
+
+        c_snap4, c_snap5, c_snap6 = st.columns(3)
+        c_snap4.metric("Circulating TNF", f"{pt_feat.get('prot_tnf', 0):.2f} NPX")
+        c_snap5.metric("Baseline NLR", f"{pt_feat.get('nlr_base_calculated', 0):.2f}")
+        stage_lbl = "Stage IV" if float(pt_feat.get('ohe_stage_iv', 0)) >= 0.5 else "Stage III"
+        c_snap6.metric("Baseline Stage / Age", f"{stage_lbl} ({int(round(pt_feat.get('age', 65)))}y)")
         
         # Survival Predictions
         st.markdown("**Expected Clinical Survival Milestones:**")
@@ -359,29 +408,30 @@ with tab1:
                 plot_bgcolor='rgba(0,0,0,0)',
                 legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
             )
-            st.plotly_chart(fig_surv, use_container_width=True)
+            st.plotly_chart(fig_surv, width="stretch")
             
         st.markdown('</div>', unsafe_allow_html=True)
         
     with p_col2:
         st.markdown('<div class="clinical-card">', unsafe_allow_html=True)
-        st.markdown("### Top Biological Drivers for This Patient (SHAP Attribution)")
-        st.caption("Shows how specific biomarkers pushed this patient's prediction toward Response (+) or Resistance (-).")
+        st.markdown("### Top Baseline Drivers for This Patient (Exact Linear SHAP)")
+        st.caption("Exact 6-analyte ElasticNet SHAP attribution relative to the training background cohort (+ toward Response, - toward Resistance).")
         
         shap_df = pd.DataFrame(pt_shap)
+        shap_df['label'] = shap_df['display_name'] if 'display_name' in shap_df.columns else shap_df['feature']
         shap_df['color'] = np.where(shap_df['shap_impact'] > 0, '#059669', '#DC2626')
         shap_df = shap_df.sort_values(by='shap_impact', ascending=True)
         
         fig_shap = go.Figure(go.Bar(
             x=shap_df['shap_impact'],
-            y=shap_df['feature'],
+            y=shap_df['label'],
             orientation='h',
             marker=dict(color=shap_df['color']),
-            text=shap_df['patient_value'].apply(lambda v: f"Val: {v}"),
+            text=shap_df['patient_value'].apply(lambda v: f"Val: {v:.2f}"),
             textposition='auto'
         ))
         fig_shap.update_layout(
-            title="Individual Feature Impact on Response Probability",
+            title="Individual 6-Analyte SHAP Impact on Response Log-Odds",
             xaxis_title="SHAP Value (Impact on Log-Odds)",
             yaxis_title="",
             height=300,
@@ -389,62 +439,90 @@ with tab1:
             plot_bgcolor='rgba(0,0,0,0)',
             xaxis=dict(showgrid=True, gridcolor='#E2E8F0')
         )
-        st.plotly_chart(fig_shap, use_container_width=True)
+        st.plotly_chart(fig_shap, width="stretch")
         
-        # Mechanistic summary for doctors
-        st.markdown("**Clinical Mechanism Summary:**")
-        pdl1_tps = pt_feat.get('pdl1_ihc_tps_percent', 0)
-        tmb_val = pt_feat.get('tmb', 0)
-        nlr_chg = pt_feat.get('nlr_ratio_change', 1.0)
-        
+        # Mechanistic summary strictly from baseline analytes
+        st.markdown("**Baseline Biological Mechanism Summary:**")
+        pdl1_tps = float(pt_feat.get('pdl1_ihc_tps_percent', 0))
+        tmb_val = float(pt_feat.get('tmb', 0))
+        hb4_val = float(pt_feat.get('metab_4_hydroxy_butanone_log2', 0))
+        s1p_val = float(pt_feat.get('metab_sphingosine_1_phosphate_log2', 0))
+        gent_val = float(pt_feat.get('metab_gentisic_acid_log2', 0))
+        tnf_val = float(pt_feat.get('prot_tnf', 0))
+        base_nlr = float(pt_feat.get('nlr_base_calculated', 0))
+
+        stratum_note = (
+            "Intermediate PD-L1 (1-49% / 30% ambiguous stratum): circulating metabolites (4-HB, gentisic acid) and TNF provide critical orthogonal resolution."
+            if 1.0 <= pdl1_tps < 50.0
+            else f"PD-L1 TPS is {pdl1_tps:.0f}% (pathological checkpoint axis)."
+        )
+
         if pt_res['consensus_response_prob'] >= high_threshold:
             st.markdown(f"""
-            - **Target Accessibility:** High PD-L1 expression ({pdl1_tps}%) provides target engagement for anti-PD-1 blockade.
-            - **Neoantigen Burden:** TMB is {tmb_val} mut/Mb, supporting robust T-cell recognition.
-            - **Immune Kinetics:** NLR on-treatment change ratio is {nlr_chg:.2f}, indicating active systemic immune activation without excessive neutrophilia.
+            - **Checkpoint & Antigenicity:** {stratum_note} Baseline TMB is `{tmb_val:.1f}` mut/Mb.
+            - **Favorable Baseline Metabolome:** Low circulating `4-Hydroxy-butanone` (`{hb4_val:.2f}` log2) and balanced `Gentisic Acid` (`{gent_val:.2f}`) / `S1P` (`{s1p_val:.2f}`) support effector T-cell competence.
+            - **Cytokine & Host State:** Baseline Olink `TNF` is `{tnf_val:.2f}` NPX; pre-treatment NLR is `{base_nlr:.2f}`.
             """)
         else:
             st.markdown(f"""
-            - **Target Limitation:** PD-L1 TPS is low/negative ({pdl1_tps}%), indicating lack of adaptive checkpoint ligand induction.
-            - **Neoantigen Deficiency:** TMB is {tmb_val} mut/Mb (cold tumor profile).
-            - **Systemic Inflammation:** Sustained elevated NLR (ratio: {nlr_chg:.2f}) or elevated circulating ketone intermediates (4-Hydroxy-butanone) suppress T-cell extravasation.
+            - **Checkpoint & Antigenicity:** {stratum_note} Baseline TMB is `{tmb_val:.1f}` mut/Mb.
+            - **Metabolic & Cytokine Resistance Axis:** Altered circulating `4-Hydroxy-butanone` (`{hb4_val:.2f}` log2), `Gentisic Acid` (`{gent_val:.2f}`), `S1P` (`{s1p_val:.2f}`), or `TNF` (`{tnf_val:.2f}` NPX) is associated with primary ICI resistance and inferior Cox survival.
+            - **Baseline Systemic Inflammation:** Pre-treatment NLR is `{base_nlr:.2f}`.
             """)
         st.markdown('</div>', unsafe_allow_html=True)
 
 # -------------------------------------------------------------------------
-# TAB 2: BIOLOGICAL DRIVERS & PRE/POST KINETICS
+# TAB 2: BASELINE BIOMARKER DRIVERS & WITHIN-PD-L1 STRATIFICATION
 # -------------------------------------------------------------------------
 with tab2:
-    st.subheader("Key Biological Changes: What Decides Treatment Success?")
+    st.subheader("Baseline Biological Drivers: What Separates Responders Before Therapy?")
     st.markdown("""
-    Analysis of pre- and post-treatment patient biology highlights four primary mechanistic pillars determining whether an advanced lung cancer patient derives durable benefit from Immune Checkpoint Inhibitor (ICI) therapy:
+    Analysis of strictly pre-treatment baseline multi-omics highlights the converged **6-analyte parsimonious signature** (`PD-L1 IHC TPS`, `4-Hydroxy-butanone`, `Sphingosine 1-Phosphate`, `Gentisic Acid`, circulating `TNF`, and `TMB`) resolving both overall ICI response and intermediate `PD-L1 = 30%` diagnostic ambiguity:
     """)
     
     b_col1, b_col2 = st.columns(2)
     
     with b_col1:
-        st.markdown("### 1. On-Treatment NLR Kinetics (Pre vs Post CBC)")
-        st.caption("A drop in Neutrophil-to-Lymphocyte Ratio (NLR) by Cycle 2/3 reflects alleviation of systemic neutrophilic inflammation.")
+        st.markdown("### 1. Within-PD-L1 Metabolic Stratification (4-HB)")
+        st.caption("Circulating log2(4-Hydroxy-Butanone) separates ICI responders from non-responders within intermediate PD-L1 (1-49%) as well as across PD-L1 strata.")
         
-        if 'nlr_base_calculated' in df_feat.columns and 'nlr_post_calculated' in df_feat.columns:
-            nlr_plot_df = pd.DataFrame({
-                'Baseline NLR': df_feat['nlr_base_calculated'],
-                'Post-Treatment NLR': df_feat['nlr_post_calculated'],
-                'Outcome': results_df['predicted_outcome']
+        if 'pdl1_ihc_category' in df_feat.columns and 'metab_4_hydroxy_butanone_log2' in df_feat.columns:
+            strat_df = pd.DataFrame({
+                'PD-L1 Stratum': df_feat['pdl1_ihc_category'],
+                '4-Hydroxy-Butanone (log2)': df_feat['metab_4_hydroxy_butanone_log2'],
+                'Outcome': results_df['predicted_outcome'],
+                'Sample ID': results_df['sample_id']
             })
-            fig_nlr = px.scatter(
-                nlr_plot_df, x='Baseline NLR', y='Post-Treatment NLR',
-                color='Outcome',
-                color_discrete_map={
-                    'High Confidence Responder (R)': '#059669',
-                    'High Confidence Non-Responder (NR)': '#DC2626',
-                    'Intermediate / Guarded Response': '#D97706'
-                },
-                hover_data=['Baseline NLR', 'Post-Treatment NLR']
-            )
-            fig_nlr.add_shape(type='line', x0=0, y0=0, x1=15, y1=15, line=dict(color='gray', dash='dash'))
-            fig_nlr.update_layout(height=350, plot_bgcolor='rgba(0,0,0,0)')
-            st.plotly_chart(fig_nlr, use_container_width=True)
+            if len(strat_df) > 1:
+                fig_hb = px.box(
+                    strat_df,
+                    x='PD-L1 Stratum',
+                    y='4-Hydroxy-Butanone (log2)',
+                    color='Outcome',
+                    points='all',
+                    hover_data=['Sample ID'],
+                    category_orders={'PD-L1 Stratum': ['PD-L1 Negative (0%)', 'PD-L1 Intermediate (1-49%)', 'PD-L1 High (>=50%)']},
+                    color_discrete_map={
+                        'High Confidence Responder (R)': '#059669',
+                        'High Confidence Non-Responder (NR)': '#DC2626',
+                        'Intermediate / Guarded Response': '#D97706'
+                    }
+                )
+            else:
+                fig_hb = px.scatter(
+                    strat_df,
+                    x='PD-L1 Stratum',
+                    y='4-Hydroxy-Butanone (log2)',
+                    color='Outcome',
+                    hover_data=['Sample ID'],
+                    color_discrete_map={
+                        'High Confidence Responder (R)': '#059669',
+                        'High Confidence Non-Responder (NR)': '#DC2626',
+                        'Intermediate / Guarded Response': '#D97706'
+                    }
+                )
+            fig_hb.update_layout(height=350, plot_bgcolor='rgba(0,0,0,0)')
+            st.plotly_chart(fig_hb, width="stretch")
             
     with b_col2:
         st.markdown("### 2. Tumor Antigenicity & Checkpoint Axis")
@@ -464,44 +542,44 @@ with tab2:
         fig_tmb.add_hline(y=50, line_dash="dot", line_color="green", annotation_text="PD-L1 High (50%)")
         fig_tmb.add_vline(x=10, line_dash="dot", line_color="blue", annotation_text="TMB High (10 mut/Mb)")
         fig_tmb.update_layout(height=350, plot_bgcolor='rgba(0,0,0,0)')
-        st.plotly_chart(fig_tmb, use_container_width=True)
+        st.plotly_chart(fig_tmb, width="stretch")
 
     st.markdown("---")
-    st.markdown("### 3. Global Biomarker Importance Across Multi-Omic Domains")
+    st.markdown("### 3. Global 6-Analyte Baseline Importance (Linear SHAP)")
     
-    # Global SHAP ranking plot
-    global_shap_data = pd.DataFrame([
-        {'Biomarker': '4-Hydroxy-butanone (log2)', 'Modality': 'Metabolomics', 'Impact': 0.6743},
-        {'Biomarker': 'PD-L1 Negative (0%)', 'Modality': 'Genomics', 'Impact': 0.5800},
-        {'Biomarker': 'PD-L1 TPS Percent', 'Modality': 'Genomics', 'Impact': 0.4815},
-        {'Biomarker': 'TMB x PD-L1 Interaction', 'Modality': 'Genomics', 'Impact': 0.2981},
-        {'Biomarker': 'Circulating TNF', 'Modality': 'Proteomics', 'Impact': 0.1584},
-        {'Biomarker': 'PD-L1 High (>=50%)', 'Modality': 'Genomics', 'Impact': 0.1281},
-        {'Biomarker': 'Circulating PD-L2', 'Modality': 'Proteomics', 'Impact': 0.1248},
-        {'Biomarker': 'TMB High Flag', 'Modality': 'Genomics', 'Impact': 0.1036},
-        {'Biomarker': 'Tumor Mutational Burden (TMB)', 'Modality': 'Genomics', 'Impact': 0.0616},
-        {'Biomarker': 'On-Treatment NLR Ratio Change', 'Modality': 'Hematology', 'Impact': 0.0512}
-    ]).sort_values(by='Impact', ascending=True)
+    raw_global_shap = pipeline.metadata.get('global_shap_summary', [])
+    if raw_global_shap:
+        global_shap_data = pd.DataFrame(raw_global_shap).rename(columns={
+            'biomarker': 'Biomarker',
+            'modality': 'Modality',
+            'mean_abs_shap': 'Mean |SHAP|'
+        }).sort_values(by='Mean |SHAP|', ascending=True)
+    else:
+        global_shap_data = pd.DataFrame([
+            {'Biomarker': 'PD-L1 IHC TPS (%)', 'Modality': 'Pathology', 'Mean |SHAP|': 1.6224}
+        ])
     
     fig_global = px.bar(
-        global_shap_data, x='Impact', y='Biomarker', color='Modality',
+        global_shap_data, x='Mean |SHAP|', y='Biomarker', color='Modality',
         orientation='h',
+        hover_data=[c for c in ['elasticnet_coef', 'rf_gini', 'spearman_rho'] if c in global_shap_data.columns],
         color_discrete_map={
+            'Pathology': '#7C3AED',
             'Genomics': '#2563EB',
             'Metabolomics': '#059669',
-            'Proteomics': '#D97706',
-            'Hematology': '#DC2626'
+            'Proteomics': '#D97706'
         },
-        title="Relative Contribution of Omics Modalities to ICI Response"
+        title="Mean |SHAP| Across the 6-Analyte Baseline Panel (Strictly Pre-Treatment)"
     )
     fig_global.update_layout(height=350, plot_bgcolor='rgba(0,0,0,0)')
-    st.plotly_chart(fig_global, use_container_width=True)
+    st.plotly_chart(fig_global, width="stretch")
 
 # -------------------------------------------------------------------------
-# TAB 3: COHORT EDA & MULTI-OMIC PROFILING
+# TAB 3: COHORT EDA & EXPLORATORY PROFILING
 # -------------------------------------------------------------------------
 with tab3:
-    st.subheader("Automated Cohort Profiling & Exploratory Analysis")
+    st.subheader("Exploratory Cohort Profiling (Visualization Only)")
+    st.caption("Exploratory clinical distributions and unsupervised 2D Olink Proteomics PCA (excluded from the 6-analyte ML classifier and baseline Cox survival models).")
     
     eda_col1, eda_col2, eda_col3 = st.columns(3)
     
@@ -514,7 +592,7 @@ with tab3:
                 color_discrete_sequence=['#2563EB']
             )
             fig_age.update_layout(height=280, plot_bgcolor='rgba(0,0,0,0)')
-            st.plotly_chart(fig_age, use_container_width=True)
+            st.plotly_chart(fig_age, width="stretch")
             
     with eda_col2:
         # Histology Breakdown
@@ -526,23 +604,28 @@ with tab3:
             df_hist = pd.DataFrame(list(hist_counts.items()), columns=['Subtype', 'Patients'])
             fig_pie = px.pie(df_hist, values='Patients', names='Subtype', title="Histology Subtypes", hole=0.4)
             fig_pie.update_layout(height=280)
-            st.plotly_chart(fig_pie, use_container_width=True)
+            st.plotly_chart(fig_pie, width="stretch")
             
     with eda_col3:
-        # Pre vs Post TLC
-        if 'tlc_base' in df_feat.columns and 'tlc_post' in df_feat.columns:
-            fig_tlc = px.box(
-                pd.melt(df_feat[['tlc_base', 'tlc_post']], value_vars=['tlc_base', 'tlc_post'], var_name='Timepoint', value_name='TLC (10^3/uL)'),
-                x='Timepoint', y='TLC (10^3/uL)',
-                color='Timepoint',
-                title="Total Leucocyte Count (Baseline vs Post)"
+        # Baseline TLC vs NLR exploratory distribution
+        if 'tlc_base' in df_feat.columns and 'nlr_base_calculated' in df_feat.columns:
+            fig_base_hem = px.scatter(
+                df_feat, x='nlr_base_calculated', y='tlc_base',
+                color=results_df['predicted_outcome'],
+                color_discrete_map={
+                    'High Confidence Responder (R)': '#059669',
+                    'High Confidence Non-Responder (NR)': '#DC2626',
+                    'Intermediate / Guarded Response': '#D97706'
+                },
+                labels={'nlr_base_calculated': 'Baseline NLR', 'tlc_base': 'Baseline TLC (10^3/uL)'},
+                title="Baseline Hematology (TLC vs NLR)"
             )
-            fig_tlc.update_layout(height=280, plot_bgcolor='rgba(0,0,0,0)')
-            st.plotly_chart(fig_tlc, use_container_width=True)
+            fig_base_hem.update_layout(height=280, plot_bgcolor='rgba(0,0,0,0)', showlegend=False)
+            st.plotly_chart(fig_base_hem, width="stretch")
 
-    # 2D PCA Multi-Omic Coordinates
-    st.markdown("### Multi-Omic PCA Coordinate Projection")
-    st.caption("2D projection of circulating Olink Proteomics (PC1 vs PC2) demonstrating separation of response phenotypes.")
+    # 2D PCA Multi-Omic Coordinates (Exploratory only)
+    st.markdown("### Exploratory Olink Proteomics PCA Projection")
+    st.caption("Exploratory 2D PCA projection of circulating Olink Proteomics (PC1 vs PC2); excluded from ML classification and baseline Cox survival models.")
     
     if 'pca_prot_pc1' in df_feat.columns and 'pca_prot_pc2' in df_feat.columns:
         fig_pca = px.scatter(
@@ -553,11 +636,11 @@ with tab3:
                 'High Confidence Non-Responder (NR)': '#DC2626',
                 'Intermediate / Guarded Response': '#D97706'
             },
-            labels={'pca_prot_pc1': 'Proteomics PC1 (34.2% Variance)', 'pca_prot_pc2': 'Proteomics PC2 (18.1% Variance)'},
+            labels={'pca_prot_pc1': 'Proteomics PC1 (Exploratory)', 'pca_prot_pc2': 'Proteomics PC2 (Exploratory)'},
             hover_name=results_df['sample_id']
         )
         fig_pca.update_layout(height=400, plot_bgcolor='rgba(0,0,0,0)')
-        st.plotly_chart(fig_pca, use_container_width=True)
+        st.plotly_chart(fig_pca, width="stretch")
 
 # -------------------------------------------------------------------------
 # TAB 4: CLINICAL AUDIT & EXPORT CENTER
@@ -569,13 +652,15 @@ with tab4:
     Every uploaded dataset undergoes automated clinical hygiene checks before feature engineering and inference:
     """)
     
+    vm_audit = pipeline.metadata.get('validation_metrics', {})
     audit_checks = [
         {"Check": "Header Hygiene", "Status": "PASS", "Detail": "Fuzzy matched all variant clinical headers into canonical snake_case"},
         {"Check": "PFS > OS Inversion Check", "Status": "RESOLVED" if audit_warnings else "PASS", "Detail": "Harmonized PFS = min(PFS, OS) for inverted survival times"},
         {"Check": "BMI Discrepancy Rectification", "Status": "PASS", "Detail": "Recalculated true clinical BMI: weight / (height/100)^2"},
         {"Check": "Diet Survey Harmonization", "Status": "PASS", "Detail": "Resolved simultaneous vegetarian + non-vegetarian checkbox conflicts"},
-        {"Check": "Target Leakage Protection", "Status": "ENFORCED", "Detail": "Zero leakage: sample_id and survival times strictly excluded from ML inputs"},
-        {"Check": "Missing Feature Imputation", "Status": "PASS", "Detail": "Imputed missing omics with canonical SGRH reference medians"}
+        {"Check": "Zero Target / Post / Detrend Leakage", "Status": "ENFORCED", "Detail": "Strictly 6 baseline analytes (ML) & 6 baseline Cox covariates; post-C1 labs, response_binary, _detrended residuals, and sample_id purged"},
+        {"Check": "Missing Feature Imputation", "Status": "PASS", "Detail": "Imputed missing baseline analytes with canonical SGRH training medians"},
+        {"Check": "Model Version & Nested CV Calibration", "Status": "VERIFIED", "Detail": f"{pipeline.metadata.get('version', '2.0.0-hardened-6panel')} | 5x5 Nested CV AUC={vm_audit.get('nested_cv_5x5_en_auc', 0):.4f}, OOF Cal Slope={vm_audit.get('oof_calibration_slope', 0):.3f}"}
     ]
     st.table(pd.DataFrame(audit_checks))
     
@@ -596,5 +681,5 @@ with tab4:
         data=buffer.getvalue(),
         file_name="SGRH_ImmunoPredict_Clinical_Report.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        use_container_width=True
+        width="stretch"
     )

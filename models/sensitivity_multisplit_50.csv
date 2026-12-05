@@ -1,0 +1,6 @@
+model,k_median,k_iqr,auc_mean,auc_std,acc_mean,mcc_mean,brier_mean
+Clinical_Imbalances_Only (Age+Drug+StageIV),3.0,"[3.0, 3.0]",0.741,0.1284,0.6938,0.394,0.2089
+Clinical_SoC_Plus_Imbalances (PDL1+TMB+Age+Drug+StageIV),5.0,"[5.0, 5.0]",0.9848,0.0315,0.9169,0.8435,0.0593
+SixAnalyte_Plus_Clinical (6Panel+Age+Drug+StageIV),9.0,"[9.0, 9.0]",1.0,0.0,1.0,1.0,0.0056
+PDL1_Free_5Core_EN (4HB+S1P+Gentisic+TNF+TMB),5.0,"[5.0, 5.0]",1.0,0.0,0.9831,0.9686,0.0162
+PDL1_Free_Dynamic_3Stage_EN,6.0,"[3.0, 8.0]",0.989,0.0244,0.94,0.8876,0.0403

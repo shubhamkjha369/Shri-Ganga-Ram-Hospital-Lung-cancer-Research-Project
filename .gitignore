@@ -44,7 +44,16 @@ desktop.ini
 
 # Office and editor temporary lock files
 ~$*
+**/~$*
 *.tmp
+
+# Local interview revision docs (do not upload to remote repo)
+SGRH_NSCLC_Interview_Revision_Guide*.docx
+
+# Test & coverage caches
+.pytest_cache/
+.coverage
+htmlcov/
 
 # Scratch and temporary logs
 scratch/
@@ -56,8 +65,9 @@ knowledge_graph/
 scripts/
 notebooks/generate_*.py
 
-# Data formatting rules: strictly Excel (.xlsx), ignore any CSV files
+# Data formatting rules: strictly Excel (.xlsx) in data/, retain compact model audit CSVs in models/
 *.csv
+!models/*.csv
 
 # Manuscript and pre-print drafts (strictly local only - do not upload to git)
 manuscript/

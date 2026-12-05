@@ -1,0 +1,11 @@
+endpoint,model_spec,hb_term,n_events,hb_hr,hb_ci_low,hb_ci_high,hb_p_value,concordance_index,schoenfeld_hb_p,schoenfeld_tmb_p,schoenfeld_pdl1_p
+PFS,Primary Baseline Cox (Ref Check),metab_4_hydroxy_butanone_log2,53,1.9812,1.3596,2.887,0.00037184033602204154,0.7921,0.6951,0.0053,0.0263
+PFS,"Expanded Clinical-Confounder Cox (+Drug, MSS, WtLoss, DSC3, TP53)",metab_4_hydroxy_butanone_log2,53,2.0423,1.3945,2.9909,0.00024404014770791946,0.7988,0.8784,0.1224,0.05
+PFS,PD-L1-Stratified Baseline Cox (Fixes PD-L1 PH),metab_4_hydroxy_butanone_log2,53,1.5551,1.0189,2.3734,0.04065997465204717,,0.0207,0.0409,
+PFS,Exploratory BatchA/B-Centered Baseline Cox,hb_batch_adj,53,5.5765,2.6459,11.7532,6.2478466508220516e-06,0.8131,0.0041,0.0533,0.9193
+PFS,"Exploratory BatchA/B-Centered PD-L1-Stratified Cox (+Drug, Age, TMB)",hb_batch_adj,53,4.8384,1.8854,12.4166,0.0010428330887882525,,0.4603,0.3061,
+OS,Primary Baseline Cox (Ref Check),metab_4_hydroxy_butanone_log2,51,1.8449,1.2881,2.6424,0.0008337149916748172,0.7924,0.476,0.0353,0.0372
+OS,"Expanded Clinical-Confounder Cox (+Drug, MSS, WtLoss, DSC3, TP53)",metab_4_hydroxy_butanone_log2,51,2.2222,1.4456,3.4158,0.0002726001413536278,0.8038,0.7708,0.3382,0.1093
+OS,PD-L1-Stratified Baseline Cox (Fixes PD-L1 PH),metab_4_hydroxy_butanone_log2,51,1.495,0.9865,2.2656,0.05799595662636982,,0.0916,0.0897,
+OS,Exploratory BatchA/B-Centered Baseline Cox,hb_batch_adj,51,5.3172,2.5195,11.2215,1.1601847961910456e-05,0.8152,0.0149,0.2207,0.781
+OS,"Exploratory BatchA/B-Centered PD-L1-Stratified Cox (+Drug, Age, TMB)",hb_batch_adj,51,3.8339,1.586,9.2678,0.002844087563431905,,0.6896,0.7206,

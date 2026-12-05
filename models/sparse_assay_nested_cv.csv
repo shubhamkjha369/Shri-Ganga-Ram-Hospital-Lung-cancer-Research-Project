@@ -1,0 +1,3 @@
+classifier,median_k,iqr_k,nested_auc_mean,nested_auc_std,nested_mcc_mean,nested_brier_mean
+End-to-End Dynamic ElasticNet (Inner GridSearchCV),6.0,"[4.0, 7.0]",0.9906,0.023184669264168685,0.9266935657509034,0.029627616988707722
+End-to-End Dynamic Sparse Random Forest,6.0,"[4.0, 7.0]",0.9831333333333333,0.02981543224573474,0.8979892525685403,0.053127756031258196

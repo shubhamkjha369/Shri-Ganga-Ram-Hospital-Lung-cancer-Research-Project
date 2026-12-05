@@ -1,0 +1,25 @@
+category,metric,before_v061,after_hardened,delta,status,notes
+Multivariable Cox,PFS C-index,0.7875,0.7921,0.0046,IMPROVED,Removed post-treatment response_binary; added 4-HB+PDL1+TMB+Stage+Age+baseNLR
+Multivariable Cox,OS C-index,0.7836,0.7924,0.0088,IMPROVED,Removed post-treatment response_binary; added 4-HB+PDL1+TMB+Stage+Age+baseNLR
+ElasticNet Full Matrix,cv_roc_auc_mean,0.9983,1.0,0.0017,IMPROVED,Legacy p=116 (with post-CBC/detrend/cohort-PCA) vs Pre95 Fold-Local leakage-free
+ElasticNet Full Matrix,cv_mcc_mean,0.9572,0.964,0.0068,IMPROVED,Legacy p=116 (with post-CBC/detrend/cohort-PCA) vs Pre95 Fold-Local leakage-free
+ElasticNet Full Matrix,cv_brier_score_mean,0.0416,0.0282,-0.0134,IMPROVED,Legacy p=116 (with post-CBC/detrend/cohort-PCA) vs Pre95 Fold-Local leakage-free
+ElasticNet Full Matrix,holdout_test_brier,0.0157,0.0094,-0.0063,IMPROVED,Legacy p=116 (with post-CBC/detrend/cohort-PCA) vs Pre95 Fold-Local leakage-free
+ElasticNet Full Matrix,generalization_gap,0.0017,0.0,-0.0017,IMPROVED,Legacy p=116 (with post-CBC/detrend/cohort-PCA) vs Pre95 Fold-Local leakage-free
+Sparse RF Full Matrix,cv_roc_auc_mean,0.9983,0.9939,-0.0044,DEGRADED,Legacy p=116 (with post-CBC/detrend/cohort-PCA) vs Pre95 Fold-Local leakage-free
+Sparse RF Full Matrix,cv_mcc_mean,0.9636,0.9636,0.0,UNCHANGED,Legacy p=116 (with post-CBC/detrend/cohort-PCA) vs Pre95 Fold-Local leakage-free
+Sparse RF Full Matrix,cv_brier_score_mean,0.0652,0.0537,-0.0115,IMPROVED,Legacy p=116 (with post-CBC/detrend/cohort-PCA) vs Pre95 Fold-Local leakage-free
+Sparse RF Full Matrix,holdout_test_brier,0.0352,0.0268,-0.0084,IMPROVED,Legacy p=116 (with post-CBC/detrend/cohort-PCA) vs Pre95 Fold-Local leakage-free
+Sparse RF Full Matrix,generalization_gap,0.0017,0.0061,0.0044,DEGRADED,Legacy p=116 (with post-CBC/detrend/cohort-PCA) vs Pre95 Fold-Local leakage-free
+Nested CV EN,nested_auc_mean,0.9922,0.9906,-0.0016,DEGRADED,"Semi-nested fixed (0.05, 2.0) on p_phys=57 vs True E2E inner GridSearchCV on pre-phys=49"
+Nested CV EN,nested_brier_mean,0.0291,0.0296,0.0005,DEGRADED,"Semi-nested fixed (0.05, 2.0) on p_phys=57 vs True E2E inner GridSearchCV on pre-phys=49"
+Nested CV RF,nested_auc_mean,0.9847,0.9831,-0.0016,DEGRADED,"Semi-nested fixed (0.05, 2.0) on p_phys=57 vs True E2E inner GridSearchCV on pre-phys=49"
+Nested CV RF,nested_mcc_mean,0.914,0.898,-0.016,DEGRADED,"Semi-nested fixed (0.05, 2.0) on p_phys=57 vs True E2E inner GridSearchCV on pre-phys=49"
+Nested CV RF,nested_brier_mean,0.0518,0.0531,0.0013,DEGRADED,"Semi-nested fixed (0.05, 2.0) on p_phys=57 vs True E2E inner GridSearchCV on pre-phys=49"
+50-Split Stress Test,Holdout Acc (Single seed42 6-EN vs 50-split Dynamic EN),1.0,0.9846,-0.0154,HONEST REALISM (DEGRADED vs ceiling),13/13 single seed42 vs 50 independent re-selected splits
+50-Split Stress Test,Holdout Brier (Single seed42 6-EN vs 50-split Dynamic EN),0.002,0.015,0.013,HONEST REALISM (DEGRADED vs ceiling),0.0020 single seed42 vs 0.0150 mean across 50 splits
+50-Split Increment,AUC: PD-L1+TMB vs Dynamic 3-Stage EN,0.989,1.0,0.011,IMPROVED,+0.0110 AUC over clinical standard of care across 50 splits
+50-Split Increment,Acc: PD-L1+TMB vs Dynamic 3-Stage EN,0.9077,0.9846,0.0769,IMPROVED,+7.69% accuracy over clinical standard of care across 50 splits
+50-Split Increment,Brier: PD-L1+TMB vs Dynamic 3-Stage EN,0.0608,0.015,-0.0458,IMPROVED,4.05x calibration improvement over PD-L1+TMB across 50 splits
+Non-Metabolite Ablation,Acc: Dynamic EN vs No-Metabolite Dynamic EN,0.9846,0.8954,-0.0892,DEGRADED WITHOUT METAB,Dropping all 5 MS metabolites drops 50-split Acc -8.92% & Brier 4.71x worse
+OOF Calibration Slope,Cal Slope: Pre95 FoldLocal vs Dynamic Nested EN,17.813,1.379,-16.434,IMPROVED,Closer to ideal 1.000 (17.813 severe over-shrinkage -> 1.379)
