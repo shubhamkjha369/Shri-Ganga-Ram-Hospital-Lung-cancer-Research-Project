@@ -1,8 +1,8 @@
 # SGRH Lung Cancer Immunotherapy (ICI) Research & Clinical Decision Support System
 
 [![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Streamlit App](https://img.shields.io/badge/Streamlit-App-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
-[![Docker Container](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)](https://www.docker.com/)
+[![Streamlit App](https://img.shields.io/badge/Streamlit-App-FF4B4B?logo=streamlit&logoColor=white)](https://sgrh-lung-cancer-predictor.streamlit.app/)
+[![Docker Container](https://img.shields.io/badge/Docker-Ready-2496ED?logo=docker&logoColor=white)]
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Format: Strict Excel](https://img.shields.io/badge/Format-Strict_Excel_.xlsx-217346?logo=microsoftexcel&logoColor=white)](#strict-data-deliverable-policy)
 
